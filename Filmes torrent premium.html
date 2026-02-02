@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cine Torrent | Oficial</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+    <style>
+        :root { --primary: #00ff41; --bg: #050505; --telegram: #229ED9; }
+        * { margin:0; padding:0; box-sizing:border-box; font-family: 'Segoe UI', sans-serif; }
+        body { background: var(--bg); color: white; overflow-x: hidden; }
+        
+        header { background: #000; padding: 15px 5%; display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid var(--primary); position: sticky; top: 0; z-index: 100; }
+        
+        .telegram-badge {
+            display: flex; align-items: center; background: var(--telegram); color: white;
+            padding: 6px 12px; border-radius: 50px; text-decoration: none; font-size: 11px;
+            font-weight: bold; margin-left: 15px; transition: 0.3s; box-shadow: 0 0 10px rgba(34, 158, 217, 0.4);
+            white-space: nowrap;
+        }
+
+        /* CONTAINER DA HOME (LADO A LADO) */
+        .grid { 
+            display: flex; flex-wrap: nowrap; gap: 15px; margin-bottom: 35px; 
+            overflow-x: auto; padding: 10px 5px; scroll-behavior: smooth;
+            -webkit-overflow-scrolling: touch;
+        }
+
+        .grid::-webkit-scrollbar { height: 4px; }
+        .grid::-webkit-scrollbar-thumb { background: var(--primary); border-radius: 10px; }
+
+        /* GRADE DE CATEGORIAS (3 COLUNAS) */
+        #grid-special { 
+            display: grid; 
+            grid-template-columns: repeat(3, 1fr); 
+            gap: 12px; 
+            overflow-x: hidden; 
+        }
+
+        .logo { font-size: 24px; font-weight: 900; color: var(--primary); cursor: pointer; }
+        
+        #hero-area { width: 100%; max-width: 1200px; margin: 0 auto; position: relative; overflow: hidden; aspect-ratio: 16/9; background: #000; }
+        #slider-track { display: flex; transition: transform 0.5s ease; height: 100%; }
+        .slide-item { min-width: 100%; height: 100%; position: relative; display: flex; align-items: flex-end; padding-bottom: 40px; }
+        .slide-item img { width: 100%; height: 100%; object-fit: contain; position: absolute; top:0; left:0; filter: brightness(0.7); pointer-events: none; }
+        .btn-carrossel { z-index: 10; background: var(--primary); color: black; border: none; font-weight: 900; border-radius: 5px; cursor: pointer; text-transform: uppercase; margin-inline: 5%; }
+
+        .nav-btn { position: absolute; top: 50%; transform: translateY(-50%); background: rgba(0,0,0,0.5); color: var(--primary); border: none; font-size: 30px; padding: 15px; cursor: pointer; z-index: 15; transition: 0.3s; border-radius: 50%; width: 60px; height: 60px; display: flex; align-items: center; justify-content: center; }
+        .nav-btn:hover { background: var(--primary); color: black; }
+        .prev-btn { left: 10px; }
+        .next-btn { right: 10px; }
+
+        .sidebar { position: fixed; left: -250px; top: 0; width: 250px; height: 100%; background: #000; z-index: 200; transition: 0.3s; padding: 20px; border-right: 1px solid var(--primary); overflow-y: auto; }
+        .sidebar.active { left: 0; }
+        .sidebar a { display: block; color: #ccc; text-decoration: none; padding: 12px 0; border-bottom: 1px solid #111; font-size: 14px; cursor: pointer; }
+
+        .container { padding: 20px 5%; }
+        h2 { margin-bottom: 15px; border-left: 4px solid var(--primary); padding-left: 10px; text-transform: uppercase; font-size: 1.2rem; }
+        
+        .card { 
+            background: #111; border-radius: 6px; overflow: hidden; border: 1px solid #222; 
+            cursor: pointer; position: relative; transition: 0.3s; flex: 0 0 auto; 
+            width: 145px; 
+        }
+
+        /* GARANTE QUE NA GRADE AS 3 COLUNAS FIQUEM PERFEITAS */
+        #grid-special .card { width: 100% !important; }
+
+        .card:hover { transform: scale(1.03); border-color: var(--primary); box-shadow: 0 0 15px rgba(0,255,65,0.2); }
+        .card img { width: 100%; aspect-ratio: 2/3; object-fit: cover; display: block; }
+        .card-info { padding: 10px; text-align: center; font-weight: bold; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+        .modal { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.95); display: none; z-index: 1000; overflow-y: auto; padding: 20px; }
+        .modal.active { display: flex; justify-content: center; }
+        .m-content { background: #111; width: 100%; max-width: 700px; border-radius: 10px; border: 1px solid #333; height: fit-content; overflow: hidden; margin-bottom: 50px; }
+        
+        .btn-dl { display: flex; justify-content: space-between; align-items: center; padding: 18px; margin-bottom: 10px; border-radius: 8px; text-decoration: none; font-weight: 900; font-size: 14px; text-transform: uppercase; transition: 0.3s; }
+        .dl-direto { background: linear-gradient(45deg, #008cff, #00c6ff); color: white; }
+        .dl-torrent { background: linear-gradient(45deg, #00ff41, #00a32a); color: black; }
+        
+        .sinopse { font-size: 14px; color: #ccc; line-height: 1.6; margin: 15px 0; }
+        .trailer-box { margin-top: 20px; border-radius: 8px; overflow: hidden; background: #000; aspect-ratio: 16/9; }
+
+        @media (max-width: 600px) {
+            .card { width: 125px; } 
+            .logo { font-size: 18px; }
+            #busca { width: 100px; }
+            .telegram-text { display: none; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="sidebar" id="sidebar">
+    <h3 style="color:var(--primary); padding:10px">CATEGORIAS</h3>
+    <a onclick="location.reload()">🏠 Início</a>
+    <a onclick="filtrar('acao')">Ação</a>
+    <a onclick="filtrar('animacao')">Animação</a>
+    <a onclick="filtrar('comedia')">Comédia</a>
+    <a onclick="filtrar('terror')">Terror</a>
+    <a onclick="filtrar('suspense')">Suspense</a>
+    <a onclick="filtrar('drama')">Drama</a>
+    <a onclick="filtrar('crime')">Crime</a>
+    <a onclick="filtrar('aventura')">Aventura</a>
+    <a onclick="filtrar('biografia')">Biografia</a>
+</div>
+
+<header>
+    <div style="display:flex; align-items:center">
+        <i class="fas fa-bars" id="btn-menu" onclick="toggleSidebar(event)" style="cursor:pointer; color:var(--primary); margin-right:15px"></i>
+        <div class="logo" onclick="location.reload()">Cine<span>Torrent</span></div>
+        <a href="https://t.me/+CJbHIqHitx5mZDI5" target="_blank" class="telegram-badge">
+            <i class="fab fa-telegram"></i><span class="telegram-text">TELEGRAM</span>
+        </a>
+    </div>
+    <input type="text" id="busca" placeholder="Pesquisar..." onkeyup="pesquisar()" style="padding:8px; background:#111; border:none; color:white; border-radius:5px;">
+</header>
+
+<div id="hero-area">
+    <button class="nav-btn prev-btn" onclick="bannerAnterior()"><i class="fas fa-chevron-left"></i></button>
+    <div id="slider-track"></div>
+    <button class="nav-btn next-btn" onclick="bannerProximo()"><i class="fas fa-chevron-right"></i></button>
+</div>
+
+<div class="container" id="main-content">
+    <div id="home-view">
+        <section><h2>✨ Lançamentos</h2><div class="grid" id="grid-lancamentos"></div></section>
+        <section><h2>📅 Recentes</h2><div class="grid" id="grid-recentes"></div></section>
+        <section><h2>🔥 Filmes Populares</h2><div class="grid" id="grid-filmes_populares"></div></section>
+        <section><h2>📺 Séries Populares</h2><div class="grid" id="grid-series_populares"></div></section>
+    </div>
+    <div id="special-view" style="display:none"><h2 id="special-title"></h2><div class="grid" id="grid-special"></div></div>
+</div>
+
+<div class="modal" id="modal">
+    <div class="m-content">
+        <img id="m-banner" src="" style="width:100%; aspect-ratio:16/9; object-fit:cover">
+        <div style="padding:25px">
+            <h2 id="m-titulo" style="color:var(--primary)"></h2>
+            <p id="m-meta" style="color:#888; font-size:12px; margin: 10px 0;"></p>
+            <div id="m-desc" class="sinopse"></div>
+            <div id="links"></div>
+            <div id="trailer-container"></div>
+            <button onclick="document.getElementById('modal').classList.remove('active'); document.getElementById('trailer-container').innerHTML=''" style="width:100%; padding:15px; margin-top:20px; background:none; border:1px solid #444; color:white; cursor:pointer">VOLTAR</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    const firebaseConfig = { apiKey: "AIzaSyBoLYafs46bE-KZ8yTuDNKdrGjMPTzLaGk", authDomain: "filmes-flix-7dcb7.firebaseapp.com", projectId: "filmes-flix-7dcb7", storageBucket: "filmes-flix-7dcb7.firebasestorage.app", messagingSenderId: "1012889977268", appId: "1:1012889977268:web:d28fea734d808b550372e1" };
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.firestore();
+    let todosDados = [];
+    let bannerAtivo = 0;
+    let totalBanners = 0;
+    let autoPlay;
+
+    function toggleSidebar(e) { e.stopPropagation(); document.getElementById('sidebar').classList.toggle('active'); }
+    
+    document.addEventListener('click', function(event) {
+        const sidebar = document.getElementById('sidebar');
+        if (sidebar.classList.contains('active') && !sidebar.contains(event.target) && event.target.id !== 'btn-menu') {
+            sidebar.classList.remove('active');
+        }
+    });
+
+    async function iniciar() {
+        const snap = await db.collection("filmes").orderBy("dataPostagem", "desc").get();
+        todosDados = snap.docs.map(doc => ({id: doc.id, ...doc.data()}));
+        renderHome(todosDados);
+        carregarCarrossel();
+    }
+
+    async function carregarCarrossel() {
+        const snap = await db.collection("banners_topo").orderBy("data","desc").get();
+        const track = document.getElementById('slider-track');
+        totalBanners = snap.size;
+        snap.forEach(doc => {
+            const b = doc.data();
+            const fVinc = todosDados.find(f => f.titulo === b.vinculo);
+            const acao = fVinc ? `onclick='abrir(${JSON.stringify(fVinc).replace(/'/g, "&apos;")})'` : '';
+            track.innerHTML += `
+                <div class="slide-item" style="justify-content: ${b.posicao || 'center'}">
+                    <img src="${b.url}">
+                    <button class="btn-carrossel" style="padding: ${b.tamanho || '18px 45px'}" ${acao}>Acessar Agora</button>
+                </div>`;
+        });
+        iniciarSlider();
+    }
+
+    function mudarBanner() {
+        const track = document.getElementById('slider-track');
+        if(track) track.style.transform = `translateX(-${bannerAtivo * 100}%)`;
+    }
+
+    function bannerProximo() { if(totalBanners > 0) { bannerAtivo = (bannerAtivo + 1) % totalBanners; mudarBanner(); resetAutoPlay(); } }
+    function bannerAnterior() { if(totalBanners > 0) { bannerAtivo = (bannerAtivo - 1 + totalBanners) % totalBanners; mudarBanner(); resetAutoPlay(); } }
+    function resetAutoPlay() { clearInterval(autoPlay); autoPlay = setInterval(bannerProximo, 5000); }
+    function iniciarSlider() { autoPlay = setInterval(bannerProximo, 5000); }
+
+    // CORREÇÃO: Lógica de Fixar Conteúdo Integrada
+    function renderHome(lista) {
+        ['lancamentos', 'recentes', 'filmes_populares', 'series_populares'].forEach(s => {
+            const grid = document.getElementById(`grid-${s}`);
+            if(grid) {
+                let itens = lista.filter(f => f.sec === s);
+                
+                // Ordena: Fixados primeiro, depois por data (que já vem do banco)
+                itens.sort((a, b) => (b.fixado || false) - (a.fixado || false));
+                
+                grid.innerHTML = itens.map(f => cardHtml(f)).join('');
+            }
+        });
+    }
+
+    function cardHtml(f) { return `<div class="card" onclick='abrir(${JSON.stringify(f).replace(/'/g, "&apos;")})'><img src="${f.mini}"><div class="card-info">${f.titulo}</div></div>`; }
+
+    function filtrar(cat) {
+        document.getElementById('sidebar').classList.remove('active');
+        let filtrados = todosDados.filter(f => f.cat === cat);
+        // Também ordena fixados dentro da categoria
+        filtrados.sort((a, b) => (b.fixado || false) - (a.fixado || false));
+        mostrarEspecial("Categoria: " + cat.toUpperCase(), filtrados);
+    }
+
+    function mostrarEspecial(titulo, lista) {
+        document.getElementById('home-view').style.display='none';
+        document.getElementById('hero-area').style.display='none';
+        document.getElementById('special-view').style.display='block';
+        document.getElementById('special-title').innerText = titulo;
+        document.getElementById('grid-special').innerHTML = lista.map(f => cardHtml(f)).join('');
+    }
+
+    function pesquisar() {
+        const p = document.getElementById('busca').value.toLowerCase();
+        if(!p) { document.getElementById('special-view').style.display='none'; document.getElementById('home-view').style.display='block'; document.getElementById('hero-area').style.display='block'; return; }
+        let buscaLista = todosDados.filter(f => f.titulo.toLowerCase().includes(p));
+        mostrarEspecial("Busca: " + p, buscaLista);
+    }
+
+    function abrir(f) {
+        document.getElementById('m-banner').src = f.bann || f.mini;
+        document.getElementById('m-titulo').innerText = f.titulo;
+        document.getElementById('m-desc').innerText = f.desc || "Sinopse não disponível.";
+        document.getElementById('m-meta').innerText = `${f.ano} • ★ ${f.nota} • ${f.audio} • ${f.canais}`;
+        const div = document.getElementById('links'); div.innerHTML = "";
+        const btns = [
+            { link: f.d720, label: f.n_d720 || "DIRETO 720p", class: "dl-direto", icon: "download" },
+            { link: f.d1080, label: f.n_d1080 || "DIRETO 1080p", class: "dl-direto", icon: "download" },
+            { link: f.d4k, label: f.n_d4k || "DIRETO 4K", class: "dl-direto", icon: "download" },
+            { link: f.t720, label: f.n_t720 || "TORRENT 720p", class: "dl-torrent", icon: "magnet" },
+            { link: f.t1080, label: f.n_t1080 || "TORRENT 1080p", class: "dl-torrent", icon: "magnet" },
+            { link: f.t4k, label: f.n_t4k || "TORRENT 4K", class: "dl-torrent", icon: "magnet" }
+        ];
+        btns.forEach(b => { if(b.link) div.innerHTML += `<a href="${b.link}" class="btn-dl ${b.class}">${b.label} <i class="fas fa-${b.icon}"></i></a>`; });
+        if(f.temporadas) f.temporadas.forEach(t => {
+            if(t.magnet) div.innerHTML += `<a href="${t.magnet}" class="btn-dl dl-torrent">${t.nome.toUpperCase()} <i class="fas fa-magnet"></i></a>`;
+            if(t.eps) t.eps.forEach(e => div.innerHTML += `<a href="${e.m}" class="btn-dl" style="background:#1a1a1a; color:#fff; border:1px solid #333">EPISÓDIO ${e.n} <i class="fas fa-play"></i></a>`);
+        });
+        const trailerBox = document.getElementById('trailer-container');
+        if(f.trailer) {
+            let id = f.trailer.includes('v=') ? f.trailer.split('v=')[1].split('&')[0] : f.trailer.split('/').pop();
+            trailerBox.innerHTML = `<div class="trailer-box"><iframe width="100%" height="100%" src="https://www.youtube.com/embed/${id}" frameborder="0" allowfullscreen></iframe></div>`;
+        } else trailerBox.innerHTML = '';
+        document.getElementById('modal').classList.add('active');
+    }
+
+    iniciar();
+</script>
+</body>
+</html>
